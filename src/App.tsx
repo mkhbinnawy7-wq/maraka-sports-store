@@ -33,6 +33,27 @@ export default function App(){
    const {data,error}=await supabase.from('Product').select('*, category:Category(*)').eq('is_active',true).order('created_at',{ascending:false})
    if(!error && data?.length) setProducts(data as Product[])
  })()},[])
+ useEffect(() => {
+  const loadCategories = async () => {
+    if (!supabase) return;
+
+    const { data, error } = await supabase
+      .from('Category')
+      .select('*')
+      .order('display_order');
+
+    if (error) {
+      console.error('Category loading error:', error.message);
+      return;
+    }
+
+    if (data) {
+      setCategories(data as Category[]);
+    }
+  };
+
+  loadCategories();
+}, []);
  const cartCount=cart.reduce((n,l)=>n+l.quantity,0)
  const subtotal=cart.reduce((n,l)=>n+l.product.price*l.quantity,0)
  const delivery=cart.length?3000:0
