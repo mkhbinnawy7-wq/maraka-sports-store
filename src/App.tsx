@@ -26,12 +26,16 @@ export default function App(){
  const [orders,setOrders]=useState<any[]>([])
  const [inquiries,setInquiries]=useState<any[]>([])
  const [newProduct,setNewProduct]=useState({name:'',category_id:1,price:'',stock_qty:'',description:''})
-
+ const [imageFile,setImageFile]=useState<File|null>(null)
  useEffect(()=>{localStorage.setItem('maraka-cart',JSON.stringify(cart))},[cart])
  useEffect(()=>{(async()=>{
    if(!supabase) return
    const {data,error}=await supabase.from('Product').select('*, category:Category(*)').eq('is_active',true).order('created_at',{ascending:false})
-   if(!error && data?.length) setProducts(data as Product[])
+   if (error) {
+  console.error('Product loading error:', error.message);
+  return;
+}
+setProducts((data || []) as Product[]);
  })()},[])
  useEffect(() => {
   const loadCategories = async () => {
