@@ -3,7 +3,7 @@ import { Activity, ArrowLeft, ArrowUpLeft, Award, Check, ChevronDown, CircleHelp
 import { CartLine, Category, demoCategories, demoProducts, hasSupabase, imageFor, money, Product, supabase } from './lib'
 
 type Page = 'home'|'catalog'|'cart'|'checkout'|'support'|'admin'
-const categories = demoCategories
+const [categories, setCategories] = useState<Category[]>(demoCategories);
 const fmt = (n:number)=>money(n)
 
 export default function App(){
