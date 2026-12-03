@@ -106,7 +106,40 @@ const checkout = async (e: React.FormEvent) => {
 };
 
  const sendInquiry=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{if(supabase){const {error}=await supabase.from('Inquiry').insert({...support,status:'جديد'});if(error)throw error}ping('وصلتنا رسالتك، شكراً لتواصلك');setSupport({full_name:'',phone:'',subject:'منتج',message:''})}catch(err:any){ping(err.message)}finally{setBusy(false)}}
- const loadAdmin=async()=>{if(!supabase){ping('اربط قاعدة Supabase أولاً لتفعيل لوحة الإدارة');return}const {data,error}=await supabase.auth.signInWithPassword({email:adminEmail,password:adminPassword});if(error){ping(error.message);return}setAdminLogged(true);await refreshAdmin()}
+ 
+const loadAdmin = async () => {
+  if (!supabase) {
+    ping('اربط قاعدة Supabase أولاً لتفعيل لوحة الإدارة');
+    return;
+  }
+
+  const { data: authData, error: authError } =
+    await supabase.auth.signInWithPassword({
+      email: adminEmail,
+      password: adminPassword
+    });
+
+  if (authError || !authData.user) {
+    ping(authError?.message || 'تعذر تسجيل الدخول');
+    return;
+  }
+
+  const { data: owner, error: ownerError } = await supabase
+    .from('Owner')
+    .select('owner_id')
+    .eq('auth_user_id', authData.user.id)
+    .maybeSingle();
+
+  if (ownerError || !owner) {
+    await supabase.auth.signOut();
+    ping('هذا الحساب غير مسجل كمالك للمتجر');
+    return;
+  }
+
+  setAdminLogged(true);
+  await refreshAdmin();
+};
+
  const refreshAdmin=async()=>{if(!supabase)return;const [o,i]=await Promise.all([supabase.from('Order').select('*, customer:Customer(*)').order('order_date',{ascending:false}).limit(30),supabase.from('Inquiry').select('*').order('created_at',{ascending:false}).limit(30)]);setOrders(o.data||[]);setInquiries(i.data||[])}
  const updateStatus=async(id:number,status:string)=>{if(!supabase)return;const {error}=await supabase.from('Order').update({status}).eq('order_id',id);if(error)ping(error.message);else{ping('تم تحديث حالة الطلب');refreshAdmin()}}
  const createProduct=async(e:React.FormEvent)=>{e.preventDefault();if(!supabase)return;const {error}=await supabase.from('Product').insert({name:newProduct.name,category_id:Number(newProduct.category_id),price:Number(newProduct.price),stock_qty:Number(newProduct.stock_qty),description:newProduct.description,min_stock:5,is_active:true});if(error)ping(error.message);else{ping('تمت إضافة المنتج');setNewProduct({name:'',category_id:1,price:'',stock_qty:'',description:''});const {data}=await supabase.from('Product').select('*, category:Category(*)').eq('is_active',true);if(data)setProducts(data as Product[])}}
