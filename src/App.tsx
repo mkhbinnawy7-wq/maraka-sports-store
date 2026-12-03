@@ -42,24 +42,69 @@ export default function App(){
  const changeQty=(id:number,d:number)=>setCart(old=>old.map(l=>l.product.product_id===id?{...l,quantity:Math.max(1,Math.min(l.quantity+d,l.product.stock_qty))}:l))
  const remove=(id:number)=>setCart(old=>old.filter(l=>l.product.product_id!==id))
  const navigate=(p:Page)=>{setPage(p);setSelected(null);setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'})}
- const checkout=async(e:React.FormEvent)=>{e.preventDefault();if(!customer.full_name||!customer.phone||!customer.address)return ping('أكمل الاسم والهاتف وعنوان التوصيل');setBusy(true)
-   try{
-    if(supabase){
-      const {data:existing}=await supabase.from('Customer').select('customer_id').eq('phone',customer.phone).maybeSingle()
-      let customerId=existing?.customer_id
-      if(!customerId){const {data,error}=await supabase.from('Customer').insert({full_name:customer.full_name,phone:customer.phone,email:customer.email||null,address:customer.address}).select('customer_id').single();if(error)throw error;customerId=data.customer_id}
-      const {data:order,error:oe}=await supabase.from('Order').insert({customer_id:customerId,status:'جديد',delivery_address:customer.address,delivery_fee:delivery,total_amount:subtotal+delivery,notes:customer.notes||null}).select('order_id').single()
-      if(oe)throw oe
-      const rows=cart.map(l=>({order_id:order.order_id,product_id:l.product.product_id,quantity:l.quantity,unit_price:l.product.price}))
-      const {error:ie}=await supabase.from('OrderItem').insert(rows);if(ie)throw ie
-      const {error:pe}=await supabase.from('Payment').insert({order_id:order.order_id,method:customer.method,amount:subtotal+delivery,status:'معلق'});if(pe)throw pe
-      const {error:rpcError}=await supabase.rpc('decrease_stock_for_order',{p_order_id:order.order_id});if(rpcError)console.warn('Stock RPC:',rpcError.message)
-      setOrdersCount(v=>v+1);ping(`تم تسجيل طلبك بنجاح — رقم الطلب ${order.order_id}`)
-    }else{ping('تم إنشاء طلب تجريبي. اربط Supabase لتخزين الطلبات فعلياً.')}
-    setCart([]);navigate('home')
-   }catch(err:any){ping(err.message||'تعذر تسجيل الطلب')}
-   finally{setBusy(false)}
- }
+ 
+const checkout = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!customer.full_name.trim() || !customer.phone.trim() || !customer.address.trim()) {
+    return ping('أكمل الاسم والهاتف وعنوان التوصيل');
+  }
+
+  if (!cart.length) {
+    return ping('حقيبتك فارغة');
+  }
+
+  if (!supabase) {
+    return ping('قاعدة البيانات غير متصلة، لا يمكن تسجيل الطلب');
+  }
+
+  setBusy(true);
+
+  try {
+    const { data: orderId, error } = await supabase.rpc('place_order', {
+      p_customer: {
+        full_name: customer.full_name.trim(),
+        phone: customer.phone.trim(),
+        email: customer.email.trim() || null,
+        address: customer.address.trim()
+      },
+      p_items: cart.map(line => ({
+        product_id: line.product.product_id,
+        quantity: line.quantity
+      })),
+      p_method: customer.method,
+      p_notes: customer.notes.trim() || null
+    });
+
+    if (error) throw error;
+
+    if (!orderId) {
+      throw new Error('لم يرجع النظام رقم الطلب');
+    }
+
+    setOrdersCount(count => count + 1);
+
+    const { data: updatedProducts } = await supabase
+      .from('Product')
+      .select('*, category:Category(*)')
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+
+    if (updatedProducts) {
+      setProducts(updatedProducts as Product[]);
+    }
+
+    setCart([]);
+    ping(`تم تسجيل طلبك بنجاح — رقم الطلب ${orderId}`);
+    navigate('home');
+
+  } catch (err: any) {
+    ping(err.message || 'تعذر تسجيل الطلب');
+  } finally {
+    setBusy(false);
+  }
+};
+
  const sendInquiry=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);try{if(supabase){const {error}=await supabase.from('Inquiry').insert({...support,status:'جديد'});if(error)throw error}ping('وصلتنا رسالتك، شكراً لتواصلك');setSupport({full_name:'',phone:'',subject:'منتج',message:''})}catch(err:any){ping(err.message)}finally{setBusy(false)}}
  const loadAdmin=async()=>{if(!supabase){ping('اربط قاعدة Supabase أولاً لتفعيل لوحة الإدارة');return}const {data,error}=await supabase.auth.signInWithPassword({email:adminEmail,password:adminPassword});if(error){ping(error.message);return}setAdminLogged(true);await refreshAdmin()}
  const refreshAdmin=async()=>{if(!supabase)return;const [o,i]=await Promise.all([supabase.from('Order').select('*, customer:Customer(*)').order('order_date',{ascending:false}).limit(30),supabase.from('Inquiry').select('*').order('created_at',{ascending:false}).limit(30)]);setOrders(o.data||[]);setInquiries(i.data||[])}
