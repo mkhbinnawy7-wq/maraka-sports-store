@@ -3,12 +3,12 @@ import { Activity, ArrowLeft, ArrowUpLeft, Award, Check, ChevronDown, CircleHelp
 import { CartLine, Category, demoCategories, demoProducts, hasSupabase, imageFor, money, Product, supabase } from './lib'
 
 type Page = 'home'|'catalog'|'cart'|'checkout'|'support'|'admin'
-const [categories, setCategories] = useState<Category[]>(demoCategories);
 const fmt = (n:number)=>money(n)
 
 export default function App(){
  const [page,setPage]=useState<Page>('home')
  const [products,setProducts]=useState<Product[]>(demoProducts)
+ const [categories,setCategories]=useState<Category[]>(demoCategories)
  const [cart,setCart]=useState<CartLine[]>(()=>JSON.parse(localStorage.getItem('maraka-cart')||'[]'))
  const [category,setCategory]=useState<number|null>(null)
  const [query,setQuery]=useState('')
